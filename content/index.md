@@ -47,12 +47,6 @@ description: "Data Analysis, AI, Computer Vision을 중심으로 학습 내용�
 - Excel
 - Power BI
 
-### 💡 Certifications
-
-- 応用情報技術者試験 (Applied Information Technology Engineer)
-- ADSP (データ分析準専門家)
-- SQLD (SQL Developer)
-
 ### 📫 Contact me
 
 - Email: [rpais0109@gmail.com](mailto:rpais0109@gmail.com)
