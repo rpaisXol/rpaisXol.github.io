@@ -41,6 +41,7 @@ description: "Data Analysis, AI, Computer Vision을 중심으로 학습 내용�
 **Web Framework**
 
 - Django
+- Streamlit
 
 **Data Visualization**
 

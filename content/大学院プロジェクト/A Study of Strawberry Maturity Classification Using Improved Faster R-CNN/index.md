@@ -40,4 +40,4 @@ tags:
 
 입력 크기를 800에서 1,024로 올리자 탐지 AP50:95는 **56.23% → 58.15%**로 올랐다. 같은 설정에서 성숙도까지 포함한 mAP50:95는 **48.10% → 48.07%**로 거의 같았다. 좌우 반전 TTA와 분류기 추가 학습도 기본 파이프라인의 전체 mAP50:95를 넘지 못했다. 이 결과는 탐지기의 위치 점수만으로 전체 파이프라인의 개선을 판단하기 어렵다는 것을 보여준다.
 
-[다음 글 · Python으로 논문 구현하기](./implementation.md)
+[다음 글 · Python으로 논문 구현하기](大学院プロジェクト/A%20Study%20of%20Coffee%20Berry%20Maturity%20Detection%20Using%20Improved%20YOLOv11%20with%20EfficientNetV2%20and%20Instance-Aware%20Repeat%20Factor%20Sampling%20in%20Smart%20Farms/02_paper_implementation.md)

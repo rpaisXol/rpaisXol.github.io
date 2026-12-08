@@ -1,19 +1,14 @@
 ---
-title: "02. Faster R-CNN과 DenseNet-121로 논문 구현하기"
-description: "LabelMe 변환부터 모델 학습, 전체 평가, n8n 실행까지의 Python 구현"
+title: 02. 논문 구현하기
+description:
 tags:
-  - PyTorch
-  - Computer-Vision
-  - n8n
 ---
-
-원본 사진에서 딸기 위치를 찾고, 그 박스를 원본에서 잘라 일곱 성숙 단계 중 하나로 분류하는 프로그램을 구현했다. 이 글은 데이터 준비부터 실제 예측 결과를 저장하는 단계까지 이어서 설명한다. 코드 블록은 프로젝트의 핵심 부분을 발췌하거나 동작을 설명할 수 있게 줄인 예제다. [논문과 그래프 해설](https://rpaisxol.github.io/%E5%A4%A7%E5%AD%A6%E9%99%A2%E3%83%97%E3%83%AD%E3%82%B8%E3%82%A7%E3%82%AF%E3%83%88/a-study-of-strawberry-maturity-classification-using-improved-faster-r-cnn/)
-
-## 1. LabelMe 데이터 준비와 673개 라벨 복구
+## 1. 데이터 준비와 673개 라벨 복구
 
 ### 원본 라벨에서 찾은 문제
 
-[KGCV_Strawberry 데이터셋](https://doi.org/10.5281/zenodo.10957909)은 사진과 LabelMe JSON을 함께 제공한다. `random`과 `tagged`를 합칠 때 뒤에 수치가 붙은 라벨은 쉼표 앞의 성숙도 이름만 써야 한다.
+- [KGCV_Strawberry 데이터셋](https://doi.org/10.5281/zenodo.10957909)은 사진과 LabelMe JSON을 함께 제공한다.
+- `random`과 `tagged`를 합칠 때 뒤에 수치가 붙은 라벨은 쉼표 앞의 성숙도 클래스 이름을 추출
 
 초기 변환 코드는 `small green`을 처리했지만 원본의 `small g`는 건너뛰었다. 원본과 변환 후의 클래스별 개수를 비교하자 **소형 녹색 딸기 673개가 모두 빠져 있었다.** 그 결과 분류기는 그 클래스를 한 번도 보지 못했고, 탐지기는 해당 위치를 정답 박스 없이 학습했다.
 
@@ -191,32 +186,3 @@ python main.py evaluate --split val --anno_file dataset_practice/combined_annota
 ~~~
 
 `--no_xlsx`로 Excel 내보내기를 건너뛰어도 평가 JSON과 그래프, CSV는 저장된다. 기존 30에폭 실험을 확인하려면 `checkpoints_practice` 대신 `checkpoints_v2`의 최적 가중치를 사용한다.
-
-## 5. n8n에서 평가와 예측 이미지 저장
-
-### n8n과 Python이 맡는 역할
-
-n8n은 시작점과 각 단계의 순서를 관리한다. 모델 학습과 실제 예측은 Python CLI가 수행한다. `workflow/run_stage.py`가 세 단계의 인자를 정하고, 같은 실행 ID 아래에 로그와 산출물을 저장한다. 실패한 단계에서 반환 코드가 0이 아니면 뒤 노드는 실행되지 않는다.
-
-~~~python
-import subprocess
-import sys
-
-# run_stage.py의 호출 방식을 간단히 옮긴 예제
-args = [
-    sys.executable, "-X", "utf8", "main.py", "inference",
-    "--image", source_image,
-    "--det_weights", detection_checkpoint,
-    "--cls_weights", classification_checkpoint,
-    "--threshold", ".001",
-    "--maturity_threshold", "0.5",
-    "--output", output_png,
-]
-subprocess.run(args, cwd=project_root, check=True)
-~~~
-
-n8n에서는 Manual Trigger가 다음 세 Execute Command 노드를 차례로 실행한다. 첫 노드가 분할과 가중치를 확인한다. 두 번째 노드가 평가 JSON, 그래프, CSV, Excel을 저장한다. 마지막 노드가 사진 한 장을 추론해 PNG를 저장한다. 별도의 학습을 선택한 경우에만 첫 단계에서 `train_all`을 실행한다. 이 구성은 n8n과 CUDA 환경을 같은 Windows 호스트에서 실행할 때 사용했다. [Execute Command 노드 문서](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.executecommand)
-
-`workflow/strawberry_maturity.n8n.json`을 가져온 뒤 `workflow/config.json`에서 분할과 입력 사진을 선택한다. 기본값은 검증 분할과 기존 최적 체크포인트다. 각 실행은 `reports/n8n/` 아래에 평가 JSON, 그래프·CSV·Excel 보고서와 `maturity_prediction.png`를 저장한다. 전체 실행이 실패하면 해당 단계 로그에서 Python 오류를 확인할 수 있다.
-
-[논문과 그래프 해설로 돌아가기](https://rpaisxol.github.io/%E5%A4%A7%E5%AD%A6%E9%99%A2%E3%83%97%E3%83%AD%E3%82%B8%E3%82%A7%E3%82%AF%E3%83%88/a-study-of-strawberry-maturity-classification-using-improved-faster-r-cnn/)
