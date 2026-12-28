@@ -4,7 +4,8 @@ tags:
   - 데이터전처리
   - 파이썬
   - 판다스
-title: 4. 자유자재로 데이터 가공하기
+title: |
+  5. 데이터 정체 - 빠진 데이터, 이상한 데이터 제거하기
 created: 2026-09-08
 status: Version 1.0
 ---
@@ -1192,4 +1193,396 @@ exam.groupby('nclass').mean()
 | 3      | 10.5 | 45.00 | 86.50   | 39.25   |
 | 4      | 14.5 | 56.75 | 84.75   | 55.00   |
 | 5      | 18.5 | 78.00 | 74.25   | 83.25   |
+`df.agg()`로 평균, 합계 등 여러 종류의 요약 통계량을 구하는 것과 달리 이 방법으로는 한 가지 요약 통계량만 구할 수 있음
 
+#### 집단별로 다시 집단 나누기
+
+- `groupby`에 여러 변수를 지정하면 집단을 나눈 다음 다시 하위 집단으로 나눌 수 있다.
+- 성적 데이터를 반별로 나눈 다음 다시 성별로 나눠 각 반의 성별 평균 점수를 구할 수 있다.
+
+```python
+mpg.groupby(['manufacturer', 'drv']) \ # 제조 회사 및 구동 방식별 분리
+   .agg(mean_cty = ('cty', 'mean')) # cty 평균 구하기
+```
+
+|              |     | mean_cty  |
+| ------------ | --- | --------- |
+| manufacturer | drv |           |
+| audi         | 4   | 16.818182 |
+|              | f   | 18.857143 |
+| chevrolet    | 4   | 12.500000 |
+|              | f   | 18.800000 |
+|              | r   | 14.100000 |
+| dodge        | 4   | 12.000000 |
+|              | f   | 15.818182 |
+| ford         | 4   | 13.307692 |
+|              | r   | 14.750000 |
+| honda        | f   | 24.444444 |
+| hyundai      | f   | 18.642857 |
+| jeep         | 4   | 13.500000 |
+| land rover   | 4   | 11.500000 |
+| lincoln      | r   | 11.333333 |
+| mercury      | 4   | 13.250000 |
+| nissan       | 4   | 13.750000 |
+|              | f   | 20.000000 |
+| pontiac      | f   | 17.000000 |
+| subaru       | 4   | 19.285714 |
+| toyota       | 4   | 14.933333 |
+|              | f   | 21.368421 |
+| volkswagen   | f   | 20.925926 |
+
+출력 결과에서 drv 행의 개수가 제조 회사별로 다른 이유는 회사마다 생산한 drv 종류가 다르기 때문이다.
+
+```python
+# audi의 drv별 빈도
+mpg.query('manufacturer == "audi"') \ # audi 추출
+   .groupby(['drv']) \ # drv별 분리
+   .agg(n = ('drv', 'count')) # 빈도 구하기
+```
+
+| <br> | n   |
+| ---- | --- |
+| drv  |     |
+| 4    | 11  |
+| f    | 7   |
+
+```python
+# chevrolet의 drv별 빈도
+mpg.query('manufacturer == "chevrolet"') \ # chevrolet 추출
+   .groupby(['drv']) \ # drv별 분리
+   .agg(n = ('drv', 'count')) # 빈도 구하기
+```
+
+| <br> | n   |
+| ---- | --- |
+| drv  |     |
+| 4    | 4   |
+| f    | 5   |
+| r    | 10  |
+
+#### `value_counts()`로 집단별 빈도 구하기
+
+앞에선 집단별 빈도를 구할 때 `groupby()`로 데이터를 분리한 다음 `agg()`에 `count()`를 입력하는 방법을 사용
+
+```python
+mpg.groupby('drv') \
+   .agg(n = ('drv', 'count`))
+```
+
+| <br> | drv |
+| ---- | --- |
+| n    |     |
+| 4    | 103 |
+| f    | 106 |
+| r    | 25  |
+
+- `df.value_counts()`를 이용하면 집단별 빈도를 더 간단히 구할 수 있음
+- 데이터 프레임에서 빈도를 구할 변수를 추출한 다음 `value_counts()`를 적용
+
+```python
+mpg['drv'].value_counts()
+```
+
+```text
+drv
+f    106
+4    103
+r     25
+Name: count, dtype: int64
+```
+
+- `df.value_counts()`는 짧은 코드로 빈도를 구할 수 있고, 자동으로 빈도 기준으로 내림차순 정렬한다는 장점이 존재
+- 출력 결과가 데이터 프레임이 아닌 Series 자료 구조이므로 `query()`를 적용할 수 없다.
+
+```python
+mpg['drv'].value_counts().query('n > 100') # error
+```
+
+```python
+# drv 빈도 구하기
+mpg['drv'].value_counts() \ # 데이터 프레임으로 바꾸기, 변수명 n으로 바꾸기
+          .to_frame('n') \ # axis 이름에 drv 지정
+          .query('n > 100') # n이 100을 초과한 경우 추출
+```
+
+| <br>  | drv |
+| ----- | --- |
+| n<br> |     |
+| f     | 106 |
+| 4     | 103 |
+
+#### pandas 함수 조합하기
+
+- 코드를 작성하기 전에 어떤 절차로 어떤 함수를 사용할지 생각하면서 정리
+
+| 절차<br> | 기능           | pandas 함수     |
+| ------ | ------------ | ------------- |
+| 1<br>  | suv 추출       | query()       |
+| 2      | 합산 연비 변수 만들기 | assign()      |
+| 3      | 회사별로 분리      | groupby()     |
+| 4      | 합산 연비 평균 구하기 | agg()         |
+| 5      | 내림차순 정렬      | sort_values() |
+| 6      | 1~5위 출력      | head()        |
+
+```python
+# suv 추출
+mpg.query('category == "suv"') \
+   .assign(total = (mpg['hwy'] + mpg['cty']) / 2) \ # 합산 연비 변수 만들기
+   .groupby('manufacturer') \ # 제조 회사별로 분리
+   .agg(mean_tot = ('total', 'mean')) \ # 합산 연비 평균 구하기
+   .sort_values('mean_tot', ascending = False) \ # 내림차순 정렬
+   .head() # 1~5위까지 출력
+```
+
+| <br>         | mean_tot  |
+| ------------ | --------- |
+| manufacturer |           |
+| subaru       | 21.916667 |
+| toyota       | 16.312500 |
+| nissan       | 15.875000 |
+| mercury      | 15.625000 |
+| jeep         | 15.562500 |
+
+## 7. 데이터 합치기
+
+- 하나의 데이터만 가지고 분석하기도 하지만 여러 데이터를 합쳐 하나로 만든 다음 분석하기도 한다.
+- 예를 들면, 중간고사 데이터와 기말고사 데이터를 합쳐 하나로 만들면 기말고사 점수가 중간고사 점수가 올랐는지 떨어졌는지 알 수 있다.
+
+데이터를 합치는 방법은 2가지
+1. 데이터를 가로로 합치기
+2. 데이터를 세로로 합치기
+
+#### 가로로합치기
+기존 데이터에 변수(열)를 추가한다고 볼 수 있다. 
+중간고사 데이터에 기말고사 데이터를 합치면 가로로 합치는 방법 사용
+
+```python
+# 중간고사 데이터 만들기
+test1 = pd.DataFrame({'id'      : [1, 2, 3, 4, 5],
+                      'midterm' : [60, 80, 70, 90, 85]})
+  
+# 기말고사 데이터 만들기
+test2 = pd.DataFrame({'id'    : [1, 2, 3, 4, 5],
+                      'final' : [70, 83, 65, 95, 80]})
+                      
+test1
+test2
+```
+
+|     | id  | midterm |
+| --- | --- | ------- |
+| 0   | 1   | 60      |
+| 1   | 2   | 80      |
+| 2   | 3   | 70      |
+| 3   | 4   | 90      |
+| 4   | 5   | 85      |
+
+|     | id  | final |
+| --- | --- | ----- |
+| 0   | 1   | 70    |
+| 1   | 2   | 83    |
+| 2   | 3   | 65    |
+| 3   | 4   | 95    |
+| 4   | 5   | 80    |
+
+데이터를 가로로 합칠 때는 pd.merge()를 이용
+1. pd.merge()에 결합할 데이터 프레임 이름을 나열
+2. 오른쪽에 입력한 데이터 프레임을 왼쪽 데이터 프레임에 결합하도록 `how = 'left'`를 입력
+3. 데이터를 합칠 떄 기준으로 `on`에 입력
+
+```python
+# id 기준으로 합쳐서 total에 할당
+total = pd.merge(test1, test2, how = 'left', on = 'id')
+total
+```
+
+|     | id  | midterm | final |
+| --- | --- | ------- | ----- |
+| 0   | 1   | 60      | 70    |
+| 1   | 2   | 80      | 83    |
+| 2   | 3   | 70      | 65    |
+| 3   | 4   | 90      | 95    |
+| 4   | 5   | 85      | 80    |
+
+다른 데이터를 활용해 변수 추가
+- `pd.merge()`를 응용하면 특정 변수의 값을 기준으로 다른 데이터의 값을 추가
+- 지역 코드가 들어 있는 데이터를 분석할 경우, 어떤 지역인지 알 수 있도록 지역 이름 추가
+- 지역 코드와 지역 이름을 담은 데이터가 있다면 지역 코드 기준으로 결합해 지역 이름 추가
+
+각 반 학생들의 시험 점수르 담은 exam 데이터를 분석하는데, 반별 담임교사 명단을 추가로 얻었다고 가정한다면
+```python
+name = pd.DataFrame({'nclass'  : [1, 2, 3, 4, 5],
+                     'teacher' : ['kim', 'lee', 'park', 'choi', 'jung']})
+name
+```
+
+|     | nclass | teacher |
+| --- | ------ | ------- |
+| 0   | 1      | kim     |
+| 1   | 2      | lee     |
+| 2   | 3      | park    |
+| 3   | 4      | choi    |
+| 4   | 5      | jung    |
+
+nclass 변수를 기준으로 삼아 name의 teacher 변수를 exam에 추가
+```python
+# nclass 기준으로 합쳐서 exam_new에 할당
+exam_new = pd.merge(exam, name, how = 'left', on = 'nclass')
+exam_new
+```
+
+| |id|nclass|math|english|science|teacher|
+|---|---|---|---|---|---|---|
+|0|1|1|50|98|50|kim|
+|1|2|1|60|97|60|kim|
+|2|3|1|45|86|78|kim|
+|3|4|1|30|98|58|kim|
+|4|5|2|25|80|65|lee|
+|5|6|2|50|89|98|lee|
+|6|7|2|80|90|45|lee|
+|7|8|2|90|78|25|lee|
+|8|9|3|20|98|15|park|
+|9|10|3|50|98|45|park|
+|10|11|3|65|65|65|park|
+|11|12|3|45|85|32|park|
+|12|13|4|46|98|65|choi|
+|13|14|4|48|87|12|choi|
+|14|15|4|75|56|78|choi|
+|15|16|4|58|98|65|choi|
+|16|17|5|65|68|98|jung|
+|17|18|5|80|78|90|jung|
+|18|19|5|89|68|87|jung|
+|19|20|5|78|83|58|jung|
+
+#### 세로로합치기
+기존 데이터에 행을 추가한다고 볼 수 있다.
+학생 3명이 먼저 시험을 보고, 나중에 다른 학생 3명이 따로 시험을 봤을 때, 두 시험 데이터를 합친다면 세로로 합치는 방법 사용
+
+학생 5명이 먼저 시험을 보고 나중에 따로 시험을 봤다고 가정, 데이터 프레임 2개 생성
+
+```python
+# 학생 1~5번 시험 데이터 만들기
+group_a = pd.DataFrame({'id'   : [1, 2, 3, 4, 5],
+                        'test' : [60, 80, 70, 90, 85]})
+  
+# 학생 6~10번 시험 데이터 만들기
+group_b = pd.DataFrame({'id'   : [6, 7, 8, 9, 10],
+                        'test' : [70, 83, 65, 95, 80]})
+                        
+group_a
+group_b
+```
+
+|     | id  | test |
+| --- | --- | ---- |
+| 0   | 1   | 60   |
+| 1   | 2   | 80   |
+| 2   | 3   | 70   |
+| 3   | 4   | 90   |
+| 4   | 5   | 85   |
+
+|     | id  | test |
+| --- | --- | ---- |
+| 0   | 6   | 70   |
+| 1   | 7   | 83   |
+| 2   | 8   | 65   |
+| 3   | 9   | 95   |
+| 4   | 10  | 80   |
+
+- 데이터를 세로로 합칠 때는 `pd.concat()`를 이용
+- `pd.concat()`에 결합할 데이터 프레임을 `[]`를 이용해 나열
+
+```python
+# 데이터 합쳐서 group_all에 할당
+group_all = pd.concat([group_a, group_b])
+group_all
+```
+
+|     | id  | test |
+| --- | --- | ---- |
+| 0   | 1   | 60   |
+| 1   | 2   | 80   |
+| 2   | 3   | 70   |
+| 3   | 4   | 90   |
+| 4   | 5   | 85   |
+| 0   | 6   | 70   |
+| 1   | 7   | 83   |
+| 2   | 8   | 65   |
+| 3   | 9   | 95   |
+| 4   | 10  | 80   |
+
+#### 정리하기
+
+```python
+## 1. 조건에 맞는 데이터만 추출하기
+exam.query('english <= 80')
+  
+# 여러 조건 동시 충족
+exam.query('nclass == 1 & math >= 50')
+  
+# 여러 조건 중 하나 이상 충족
+exam.query('math >= 90 | english >= 90')
+exam.query('nclass in [1, 3, 5]')
+  
+  
+## 2. 필요한 변수만 추출하기
+exam['math']                                 # 한 변수 추출
+exam[['nclass', 'math', 'english']]          # 여러 변수 추출
+exam.drop(columns = 'math')                  # 변수 제거
+exam.drop(columns = ['math', 'english'])     # 여러 변수 제거
+  
+  
+## 3. pandas 명령어 조합하기
+exam.query('math >= 50')[['id', 'math']].head()
+  
+  
+## 4. 순서대로 정렬하기
+exam.sort_values('math')                     # 오름차순 정렬
+exam.sort_values('math', ascending = False)  # 내림차순 정렬
+  
+# 여러 변수 기준 정렬
+exam.sort_values(['nclass', 'math'], ascending = [True, False])
+  
+  
+## 5. 파생변수 추가하기
+exam.assign(total = exam['math'] + exam['english'] + exam['science'])
+  
+# 여러 파생변수 한 번에 추가하기
+exam.assign(total = exam['math'] + exam['english'] + exam['science'],
+            mean = (exam['math'] + exam['english'] + exam['science']) / 3)
+  
+# assign()에 np.where() 적용하기
+exam.assign(test = np.where(exam['science'] >= 60, 'pass', 'fall'))
+  
+# 추가한 변수를 pandas 코드에 바로 활용하기
+exam.assign(total = exam['math'] + exam['english'] + exam['science']) \
+    .sort_values('total') \
+    .head()
+  
+  
+## 6. 집단별로 요약하기
+exam.groupby('nclass') \
+    .agg(mean_math = ('math', 'mean'))
+  
+# 각 집단별로 다시 집단 나누기
+mpg.groupby(['manufacturer', 'drv']) \
+   .agg(mean_cty = ('cty', 'mean'))
+  
+  
+## 7. 데이터 합치기
+pd.merge(test1, test2, how = 'left', on = 'id')  # 가로로 합치기
+pd.concat([group_a, group_b])                    # 세로로 합치기
+```
+
+| |id|test|
+|---|---|---|
+|0|1|60|
+|1|2|80|
+|2|3|70|
+|3|4|90|
+|4|5|85|
+|0|6|70|
+|1|7|83|
+|2|8|65|
+|3|9|95|
+|4|10|80|
